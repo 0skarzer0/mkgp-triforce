@@ -15,7 +15,7 @@ juego**: el script se aplica a la tuya.
 | Free play aunque otro juego borre COIN ASSIGNMENTS | Funciona |
 | START y palanca arriba = ITEM, palanca abajo = CANCEL | Funciona |
 | Luz de START encendida cuando el juego enciende la de ITEM | Funciona |
-| Volante "LEFT OK" en el test | Con *I/F INITIALIZE* (paso 5 de la receta); es un ajuste, no va en el parche |
+| Volante "LEFT OK" en el test | Con *I/F INITIALIZE* funciona (probado). Desde el 2026-12-20 el centro medido va también de fábrica en el parche (arranca en Dolphin; en la placa, pendiente de ver tras cargar otro juego de Sega) |
 
 ## Receta: parchear una imagen desde cero
 1. **Imagen de partida:** `tf-mariokartarcadegp_SBKP.bin`, la de Mario Kart Arcade GP 1 pasada a Type 1 (la que trae
@@ -30,14 +30,16 @@ juego**: el script se aplica a la tuya.
    ```
    python3 parchear_mkgp1.py tf-mariokartarcadegp_SBKP.bin tf-mariokartarcadegp_SBKP.bin.gz
    ```
-   Debe acabar en `23 cambios, 0 ya estaban`. Se puede pasar sobre una imagen ya parcheada en parte: solo pone lo que
+   Debe acabar en `24 cambios, 0 ya estaban`. Se puede pasar sobre una imagen ya parcheada en parte: solo pone lo que
    falta.
 4. **Llevarla a WiPi:** guarda antes la original (p. ej. en `/boot/roms/_test/`) y copia la parcheada a `/boot/roms/`
    con el mismo nombre. En `romsinfo.csv`, sistema "Sega Triforce" (WiPi restaura ese CSV de `/boot/config` al
    arrancar: hay que editar las dos copias). La DIMM, como tipo "Sega Triforce".
-5. **Primera vez en la máquina:** menú de test → I/O TEST → **GO TO [I/F] INITIALIZE**: volante a tope a la derecha y a
-   la izquierda, acelerador y freno a fondo, soltar, volante al centro y **SERVICE** para guardar. Sin esto, "LEFT OK"
-   no sale (el centro del volante de este mueble está desplazado). Se guarda en la memoria de ajustes de la placa.
+5. **Calibración:** el parche ya trae de fábrica el centro del volante de este mueble. Si en I/O TEST no sale "LEFT OK"
+   o "RIGHT OK" (otro volante, otro potenciómetro): **GO TO [I/F] INITIALIZE**, volante a tope a la derecha y a la
+   izquierda, acelerador y freno a fondo, soltar, volante al centro y **SERVICE** para guardar. Se guarda en la memoria
+   de ajustes de la placa (se pierde si otro juego de Sega la borra; entonces vuelve el valor de fábrica del parche).
+   Para otro mueble, cambiar el valor de 0x800790F8 (ver "Calibración del volante").
 6. **Comprobar en el test:** SWITCH TEST (START y palanca arriba = ITEM BUTTON ON, palanca abajo = CANCEL BUTTON ON),
    LAMP TEST (al encender ITEM se enciende también START). En la demo debe salir FREE PLAY.
 
@@ -52,6 +54,7 @@ escribir**.
 |---|---|---|
 | 0x800302B8 | `bne` → `b` | Bucle principal: no mira el estado de la placa del volante con motor (sin E20) |
 | 0x8007909C, 0x800790A0, 0x800790C8, 0x800790CC | `stb r4/r6` → `stb r3` (0) | Valores de fábrica de GAME OPTIONS: STEERING POWER OFF, CAMERA OFF, CARD R/W OFF, NON CARD GAME |
+| 0x800790F8 | `li r5,0x7FFF` → `ori r5,r0,0x83C0` | Centro del volante de fábrica = el del mueble de Crazy Taxi (r0 vale 0 ahí; `li` no sirve porque 0x83C0 saldría negativo) |
 | 0x80078EAC, 0x8007ACE0 | `bl acModifyMyIPaddr` → `li r3,0` | No cambia la IP de la NetDIMM (la ponía en 192.168.29.150 + 2 por PCB ID) |
 | 0x801B0E28 | `li r0,3600` → `li r0,1` | Cuenta atrás de LINK PCB ID de 1 cuadro en vez de 60 s |
 | 0x8024C9E0, 0x8024CD38, 0x8024CE10, 0x8024CEC8, 0x8024D0D8 | `lbz r0,7(rX)` → `li r0,1` | Las cinco lecturas del byte de free play dan "sí" |
@@ -70,6 +73,15 @@ El código nuevo de las luces (sustituye a "si no hay volante con motor, apaga 0
 ```
 Nadie salta al medio de ese bloque (comprobado), solo a su principio.
 
+## Calibración del volante
+I/F INITIALIZE guarda, con el volante y los pedales sueltos, sus lecturas en reposo en la estructura de ajustes
+(0x804B3B40): **+0x38 centro del volante** (de fábrica 0x7FFF), +0x40 reposo del freno y +0x44 del gas (de fábrica 0),
++0x3C 0x1FF (del volante con motor). Los extremos no se guardan. En el test cada valor sale como (lectura − reposo) /
+64. Con 0x7FFF este mueble daba 16 en el centro, +432 a la derecha y −379 a la izquierda (sin LEFT OK); calibrado, +416
+y −392 (con los dos OK): el centro está unos 15 pasos de 64 a la derecha, 0x7FFF + 15 × 64 = **0x83C0**. Para otro
+mueble: mirar el valor del centro en I/O TEST con el parche, N, y poner 0x83C0 + N × 64 en la palabra nueva de
+0x800790F8 (`0x6005xxxx`, `ori r5,r0,xxxx`).
+
 ## Por qué hace falta cada cosa
 - **E20:** el mueble de Namco lleva una placa para el volante con motor (force feedback) que Mario Kart busca por un
   **puerto serie** de la placa base, no por JVS. El de Crazy Taxi no la tiene. Botones, pedales y volante sí van por
@@ -77,7 +89,7 @@ Nadie salta al medio de ese bloque (comprobado), solo a su principio.
 - **Valores de fábrica:** la Triforce tiene **una sola memoria de ajustes para todos los juegos**. Al cargar otro juego
   de Sega (F-Zero AX...) la borra y Mario Kart vuelve a sus valores de fábrica (motor y cámara en ON → E20). El MAME de
   Triforce no la toca. Por eso no basta con cambiarlo en el test: se cambian los valores de fábrica. (La calibración
-  del volante del paso 5 vive en esa misma memoria.)
+  del volante también vive en esa memoria: por eso su centro va de fábrica en el parche.)
 - **IP:** al arrancar, Mario Kart pone la NetDIMM en 192.168.29.150 (aunque LINK esté en OFF) y la Raspberry deja de
   verla en 10.0.0.3 hasta apagar y encender. Sin el parche, el servicio `dimm-alias` de
   [wipi-extras](https://github.com/0skarzer0/wipi-extras) (`install.sh dimm-alias`) lo arregla desde la Pi.

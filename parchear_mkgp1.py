@@ -17,6 +17,8 @@ Cambia varias cosas, palabra a palabra, comprobando antes que cada una es la esp
    JVS es byte0 | byte1 << 8) pasa a dar ITEM con START o palanca arriba y CANCEL con palanca abajo.
 7. Luz de START: el juego manda un byte de luces por JVS (0x04 ITEM, 0x08 CANCEL; el 0x80 lo apaga sin volante con
    motor); ahora el 0x80, la luz de START en las placas Sega, copia la de ITEM.
+8. Calibracion del volante de fabrica: centro 0x83C0 (medido en el mueble: 15 pasos de 64 a la derecha de 0x7FFF),
+   para que salgan RIGHT OK y LEFT OK sin I/F INITIALIZE aunque otro juego borre los ajustes.
 
 Uso:  python3 parchear_mkgp1.py ENTRADA SALIDA      (.bin o .bin.gz; con --comprobar solo mira, sin escribir)
 No incluye ni descarga el juego: se aplica a tu propia imagen.
@@ -34,6 +36,7 @@ PATCHES = {
     0x800790CC: (0x98C50023, 0x98650023, "fabrica: GAME MODE = 0 (NON CARD GAME) en vez de 1"),
     0x80078EAC: (0x481DCE29, 0x38600000, "IP: sin acModifyMyIPaddr (1)"),
     0x8007ACE0: (0x481DAFF5, 0x38600000, "IP: sin acModifyMyIPaddr (2)"),
+    0x800790F8: (0x38A07FFF, 0x600583C0, "fabrica: centro del volante 0x83C0 (el del mueble de Crazy Taxi) en vez de 0x7FFF"),
     0x801B0E28: (0x38000E10, 0x38000001, "red: cuenta atras de LINK PCB ID de 1 cuadro en vez de 3600 (60 s)"),
     0x80366758: (0x00000200, 0x00000210, "mandos: CANCEL = boton 1 o palanca abajo (JVS byte 0 0x10)"),
     0x80366770: (0x00002000, 0x000020A0, "mandos: ITEM = boton 5, palanca arriba (0x20) o START (0x80)"),
