@@ -15,7 +15,7 @@ juego**: el script se aplica a la tuya.
 | Free play aunque otro juego borre COIN ASSIGNMENTS | Funciona |
 | START y palanca arriba = ITEM, palanca abajo = CANCEL | Funciona |
 | Luz de START encendida cuando el juego enciende la de ITEM | Funciona |
-| Volante "LEFT OK" en el test | Con *I/F INITIALIZE* funciona (probado). Desde el 2026-12-20 el centro medido va también de fábrica en el parche (arranca en Dolphin; en la placa, pendiente de ver tras cargar otro juego de Sega) |
+| Volante "LEFT OK" en el test | Con *I/F INITIALIZE* funciona (probado). El centro medido va también de fábrica en el parche: tras cargar F-Zero AX y volver, salen los dos OK sin calibrar (probado en placa, 2026-12-20) |
 
 ## Receta: parchear una imagen desde cero
 1. **Imagen de partida:** `tf-mariokartarcadegp_SBKP.bin`, la de Mario Kart Arcade GP 1 pasada a Type 1 (la que trae
