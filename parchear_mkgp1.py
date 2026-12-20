@@ -13,6 +13,10 @@ Cambia varias cosas, palabra a palabra, comprobando antes que cada una es la esp
 4. Sin la espera de 60 s de LINK PCB ID al arrancar.
 5. Free play: la biblioteca de Sega lee el byte de free play de la configuracion de monedas (0x80577747); se fuerza
    a 1 en sus cinco lecturas, aunque otro juego borre COIN ASSIGNMENTS.
+6. Mandos del mueble de Crazy Taxi: la tabla JVS -> botones del juego (0x80366758, parejas {mascara, bit}; la palabra
+   JVS es byte0 | byte1 << 8) pasa a dar ITEM con START o palanca arriba y CANCEL con palanca abajo.
+7. Luz de START: el juego manda un byte de luces por JVS (0x04 ITEM, 0x08 CANCEL; el 0x80 lo apaga sin volante con
+   motor); ahora el 0x80, la luz de START en las placas Sega, copia la de ITEM.
 
 Uso:  python3 parchear_mkgp1.py ENTRADA SALIDA      (.bin o .bin.gz; con --comprobar solo mira, sin escribir)
 No incluye ni descarga el juego: se aplica a tu propia imagen.
@@ -31,6 +35,16 @@ PATCHES = {
     0x80078EAC: (0x481DCE29, 0x38600000, "IP: sin acModifyMyIPaddr (1)"),
     0x8007ACE0: (0x481DAFF5, 0x38600000, "IP: sin acModifyMyIPaddr (2)"),
     0x801B0E28: (0x38000E10, 0x38000001, "red: cuenta atras de LINK PCB ID de 1 cuadro en vez de 3600 (60 s)"),
+    0x80366758: (0x00000200, 0x00000210, "mandos: CANCEL = boton 1 o palanca abajo (JVS byte 0 0x10)"),
+    0x80366770: (0x00002000, 0x000020A0, "mandos: ITEM = boton 5, palanca arriba (0x20) o START (0x80)"),
+    0x8003A1FC: (0x801F0008, 0x881F0024, "luz de START (salida JVS 0x80) = luz de ITEM (0x04)"),
+    0x8003A200: (0x2C000000, 0x5400067E, "  clrlwi r0,r0,25"),
+    0x8003A204: (0x40820010, 0x50002E30, "  rlwimi r0,r0,5,24,24"),
+    0x8003A208: (0x881F0024, 0x981F0024, "  stb r0,0x24(r31)"),
+    0x8003A20C: (0x5400067E, 0x981F0025, "  stb r0,0x25(r31)"),
+    0x8003A210: (0x981F0024, 0x60000000, "  nop"),
+    0x8003A214: (0x881F0024, 0x60000000, "  nop"),
+    0x8003A218: (0x981F0025, 0x60000000, "  nop"),
     0x8024C9E0: (0x88030007, 0x38000001, "free play (biblioteca de Sega): texto de creditos"),
     0x8024CD38: (0x881F0007, 0x38000001, "free play: no descuenta creditos"),
     0x8024CE10: (0x881F0007, 0x38000001, "free play: siempre hay creditos"),
