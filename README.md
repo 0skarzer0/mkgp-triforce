@@ -1,66 +1,143 @@
 # Mario Kart Arcade GP en Sega Triforce (mueble de Crazy Taxi)
 
-Notas para jugar a Mario Kart Arcade GP en una **Triforce Type 1** montada en un mueble que no es el de Namco (aquí,
-un Crazy Taxi con volante de potenciómetro). Forma parte de
-[triforce-crazytaxi](https://github.com/0skarzer0/triforce-crazytaxi). No incluye ninguna imagen del juego.
+Cómo jugar a Mario Kart Arcade GP en una **Triforce Type 1** montada en un mueble que no es el de Namco (aquí, un
+Crazy Taxi: volante de potenciómetro sin motor, acelerador, freno, palanca de dos posiciones y START con luz).
+Forma parte de [triforce-crazytaxi](https://github.com/0skarzer0/triforce-crazytaxi). **No incluye ninguna imagen del
+juego**: el script se aplica a la tuya.
 
-## Estado
-| Paso | Resultado |
+## Estado (todo probado en la placa real, 2026-12-20)
+| Qué | Resultado |
 |---|---|
-| Carga por red (imagen parcheada para Type 1) | Funciona en la placa real |
-| E20 Wheel error | Se quita en el test (STEERING POWER y CAMERA en OFF, GAME MODE NON CARD GAME), probado en placa (2026-12-20). Pero se pierde al cargar otro juego de Sega |
-| Parche v1 (E20, valores de fábrica, IP) | Probado en placa: funciona (2026-12-20) |
-| Parche v2 (sin la espera de LINK PCB ID, free play) | Probado en placa (2026-12-20) |
-| Parche v3 (START y palanca = ITEM/CANCEL, luz de START) | Arranca en Dolphin hasta la demo; en la placa, pendiente |
-| Volante: LEFT OK en el test | Con *I/F INITIALIZE* del menú de test (volante a tope a cada lado, pedales a fondo, SERVICE para guardar). Es un ajuste: se perderá al cargar otro juego de Sega |
+| Carga por red (imagen pasada a Type 1, `tf-mariokartarcadegp_SBKP`) | Funciona |
+| Sin error E20 (Wheel error) | Funciona |
+| La NetDIMM no cambia de IP (la Raspberry la sigue viendo) | Funciona |
+| Sin la espera de 60 s de "LINK PCB ID: 1 OK ... CHECKING" | Funciona |
+| Free play aunque otro juego borre COIN ASSIGNMENTS | Funciona |
+| START y palanca arriba = ITEM, palanca abajo = CANCEL | Funciona |
+| Luz de START encendida cuando el juego enciende la de ITEM | Funciona |
+| Volante "LEFT OK" en el test | Con *I/F INITIALIZE* (paso 5 de la receta); es un ajuste, no va en el parche |
 
-## Error E20
-El mueble de Namco lleva una placa para el volante con fuerza (force feedback). Mario Kart habla con ella por un
-**puerto serie** de la placa base, no por JVS. El mueble de Crazy Taxi no la tiene, así que la comprobación falla.
-Los botones, los pedales y el volante (analógico) sí van por JVS.
+## Receta: parchear una imagen desde cero
+1. **Imagen de partida:** `tf-mariokartarcadegp_SBKP.bin`, la de Mario Kart Arcade GP 1 pasada a Type 1 (la que trae
+   WiPi), de **402.653.184 bytes**, empieza por `RELSAB`. Vale también comprimida (`.bin.gz`). Si es otra versión, el
+   script no toca nada (ver "Si la imagen es otra").
+2. **Comprobar** que es la esperada, sin escribir nada:
+   ```
+   python3 parchear_mkgp1.py --comprobar tf-mariokartarcadegp_SBKP.bin
+   ```
+   Cada línea dice `a parchear` (palabra original), `ya puesto` (ya parcheada) o `DISTINTO` (otra imagen: para).
+3. **Parchear** (si la salida acaba en `.gz` la comprime, que es lo que pide WiPi):
+   ```
+   python3 parchear_mkgp1.py tf-mariokartarcadegp_SBKP.bin tf-mariokartarcadegp_SBKP.bin.gz
+   ```
+   Debe acabar en `23 cambios, 0 ya estaban`. Se puede pasar sobre una imagen ya parcheada en parte: solo pone lo que
+   falta.
+4. **Llevarla a WiPi:** guarda antes la original (p. ej. en `/boot/roms/_test/`) y copia la parcheada a `/boot/roms/`
+   con el mismo nombre. En `romsinfo.csv`, sistema "Sega Triforce" (WiPi restaura ese CSV de `/boot/config` al
+   arrancar: hay que editar las dos copias). La DIMM, como tipo "Sega Triforce".
+5. **Primera vez en la máquina:** menú de test → I/O TEST → **GO TO [I/F] INITIALIZE**: volante a tope a la derecha y a
+   la izquierda, acelerador y freno a fondo, soltar, volante al centro y **SERVICE** para guardar. Sin esto, "LEFT OK"
+   no sale (el centro del volante de este mueble está desplazado). Se guarda en la memoria de ajustes de la placa.
+6. **Comprobar en el test:** SWITCH TEST (START y palanca arriba = ITEM BUTTON ON, palanca abajo = CANCEL BUTTON ON),
+   LAMP TEST (al encender ITEM se enciende también START). En la demo debe salir FREE PLAY.
 
-En el menú de test, *Game options*: STEERING POWER = OFF y CAMERA = OFF (y GAME MODE = NON CARD GAME, sin lector de
-tarjetas) quitan el error. **Pero la Triforce tiene una sola memoria de ajustes para todos los juegos**: al cargar
-otro juego de Sega (F-Zero AX, por ejemplo) la borra, y Mario Kart vuelve a sus valores de fábrica y al E20. El MAME
-de Triforce no la toca.
+Para volver atrás basta con copiar la original otra vez a `/boot/roms/`.
 
-## Parche (`parchear_mkgp1.py`)
-Para la imagen de Type 1 `tf-mariokartarcadegp_SBKP` (402.653.184 bytes). Comprueba cada palabra antes de cambiarla y
-no toca nada si la imagen es otra. Uso: `python3 parchear_mkgp1.py ENTRADA SALIDA` (`.bin` o `.bin.gz`; `--comprobar`
-solo mira).
+## Qué cambia el parche (`parchear_mkgp1.py`)
+Solo palabras sueltas del programa principal (el DOL dentro de la imagen). El script busca el DOL por la cabecera del
+disco (puntero en 0x420), convierte cada dirección a posición en el fichero y **comprueba la palabra original antes de
+escribir**.
 
-| Dirección | Cambio |
-|---|---|
-| 0x800302B8 | Bucle principal: no mira el estado de la placa del volante (sin E20) |
-| 0x8007909C, 0x800790A0, 0x800790C8, 0x800790CC | Valores de fábrica de GAME OPTIONS: STEERING POWER OFF, CAMERA OFF, CARD R/W OFF, NON CARD GAME |
-| 0x80078EAC, 0x8007ACE0 | No llama a `acModifyMyIPaddr`, la función de la biblioteca de Sega que ponía la NetDIMM en 192.168.29.150 (+2 por PCB ID) |
-| 0x801B0E28 | Cuenta atrás de LINK PCB ID de 1 cuadro (eran 3600, 60 s) |
-| 0x8024C9E0, 0x8024CD38, 0x8024CE10, 0x8024CEC8, 0x8024D0D8 | Free play: las cinco lecturas del byte de free play de la configuración de monedas (0x80577747) dan 1 |
-| 0x80366758, 0x80366770 | Tabla JVS → botones: CANCEL también con palanca abajo; ITEM también con palanca arriba y START |
-| 0x8003A1FC-0x8003A218 | Byte de luces JVS: el bit 0x80 (luz de START) copia el 0x04 (luz de ITEM) |
+| Dirección | Original → nueva | Qué hace |
+|---|---|---|
+| 0x800302B8 | `bne` → `b` | Bucle principal: no mira el estado de la placa del volante con motor (sin E20) |
+| 0x8007909C, 0x800790A0, 0x800790C8, 0x800790CC | `stb r4/r6` → `stb r3` (0) | Valores de fábrica de GAME OPTIONS: STEERING POWER OFF, CAMERA OFF, CARD R/W OFF, NON CARD GAME |
+| 0x80078EAC, 0x8007ACE0 | `bl acModifyMyIPaddr` → `li r3,0` | No cambia la IP de la NetDIMM (la ponía en 192.168.29.150 + 2 por PCB ID) |
+| 0x801B0E28 | `li r0,3600` → `li r0,1` | Cuenta atrás de LINK PCB ID de 1 cuadro en vez de 60 s |
+| 0x8024C9E0, 0x8024CD38, 0x8024CE10, 0x8024CEC8, 0x8024D0D8 | `lbz r0,7(rX)` → `li r0,1` | Las cinco lecturas del byte de free play dan "sí" |
+| 0x80366758 | 0x0200 → 0x0210 | Tabla de botones: CANCEL = botón 1 **o palanca abajo** |
+| 0x80366770 | 0x2000 → 0x20A0 | Tabla de botones: ITEM = botón 5 **o palanca arriba o START** |
+| 0x8003A1FC-0x8003A218 | 8 instrucciones | Byte de luces: el bit 0x80 (luz de START) copia el 0x04 (luz de ITEM) |
 
-Dónde está cada cosa, para la versión 2 o para quien siga:
-- Ajustes de GAME OPTIONS: estructura en 0x804B3B40, un byte por opción: +0x21 PCB ID, +0x22 STEERING POWER (0 OFF,
-  1 ON [LIGHT], 2 ON [NORMAL]), +0x23 GAME MODE (0 NON CARD GAME, 1 CARD GAME), +0x24 CARD R/W (0 OFF, 1 ON), +0x25
-  CAMERA (0 OFF, 1 ON), +0x27 SPEEDOMETER (0 KM/H). Valores de fábrica en la función 0x80079048; pantalla en
-  0x800782xx.
-- Estado del volante: objeto con el código de error en +0x58 ("E20" por defecto, 0x8003AE50) y comprobaciones en
-  0x8003AE14 y 0x8003AE48; el bucle principal las mira en 0x800302A0.
-- Tabla de IP por PCB ID (placa y cámara): punteros en 0x8036B790; llamadas en 0x80078E24 y 0x8007AC9C.
-- **Free play:** el juego no tiene opción propia. La biblioteca de Sega copia la configuración de monedas del sistema
-  (COIN ASSIGNMENTS del SegaBoot) a 0x80577740; el byte +7 es free play (código en 0x8024C9A8-0x8024D1xx, texto de
-  créditos con "%s%d/%d"). Otro juego de Sega la borra, por eso se fuerza en el juego.
-- **Botones:** 0x8003C580 construye la palabra de botones del juego desde la de JVS del jugador (0x804B3668 + 8 *
-  jugador, byte0 | byte1 << 8) con la tabla de 0x80366758 (5 parejas {máscara JVS, bits del juego}). Bits del juego:
-  0x2000 ITEM, 0x400 CANCEL, 0x800 SERVICE, 0x1000 TEST. Original: botón 1 = CANCEL, botones 5 y 6 = ITEM.
-  Palanca del mueble = arriba/abajo (byte0 0x20/0x10), START = byte0 0x80.
-- **Luces:** objeto del volante, byte +0x24 enviado como salida JVS de 1 byte en 0x8003A238: 0x04 ITEM, 0x08 CANCEL
-  (LAMP TEST en 0x80076780); el 0x80 el juego lo apaga si no hay volante con motor.
-- **Cuenta atrás de red:** 0x801B0E28 (`li r0,0xe10` guardado en -0x54C8(r13)), actualización en 0x801B0BD4.
+El código nuevo de las luces (sustituye a "si no hay volante con motor, apaga 0x80; copia +0x24 a +0x25"):
+```
+8003A1FC  lbz    r0,0x24(r31)        ; byte de luces
+8003A200  clrlwi r0,r0,25            ; quita 0x80
+8003A204  rlwimi r0,r0,5,24,24       ; 0x80 = 0x04 (luz de ITEM)
+8003A208  stb    r0,0x24(r31)        ; lo que se manda por JVS
+8003A20C  stb    r0,0x25(r31)
+8003A210  nop x3
+```
+Nadie salta al medio de ese bloque (comprobado), solo a su principio.
+
+## Por qué hace falta cada cosa
+- **E20:** el mueble de Namco lleva una placa para el volante con motor (force feedback) que Mario Kart busca por un
+  **puerto serie** de la placa base, no por JVS. El de Crazy Taxi no la tiene. Botones, pedales y volante sí van por
+  JVS.
+- **Valores de fábrica:** la Triforce tiene **una sola memoria de ajustes para todos los juegos**. Al cargar otro juego
+  de Sega (F-Zero AX...) la borra y Mario Kart vuelve a sus valores de fábrica (motor y cámara en ON → E20). El MAME de
+  Triforce no la toca. Por eso no basta con cambiarlo en el test: se cambian los valores de fábrica. (La calibración
+  del volante del paso 5 vive en esa misma memoria.)
+- **IP:** al arrancar, Mario Kart pone la NetDIMM en 192.168.29.150 (aunque LINK esté en OFF) y la Raspberry deja de
+  verla en 10.0.0.3 hasta apagar y encender. Sin el parche, el servicio `dimm-alias` de
+  [wipi-extras](https://github.com/0skarzer0/wipi-extras) (`install.sh dimm-alias`) lo arregla desde la Pi.
+- **Free play:** el juego no tiene opción propia. Usa la de COIN ASSIGNMENTS del menú del sistema (SegaBoot), que
+  **también se borra** al cargar otro juego de Sega.
+- **Mandos:** el juego espera botones ITEM y CANCEL en el volante; el mueble de Crazy Taxi da START y la palanca
+  (arriba/abajo del jugador 1).
+
+## Mapa del juego (para otra versión o para quien siga)
+Bases de datos pequeños: r2 = 0x805C14E0, r13 = 0x805BDE20.
+
+- **GAME OPTIONS:** estructura en 0x804B3B40, un byte por opción: +0x21 PCB ID, +0x22 STEERING POWER (0 OFF, 1 ON
+  [LIGHT], 2 ON [NORMAL]), +0x23 GAME MODE (0 NON CARD GAME, 1 CARD GAME), +0x24 CARD R/W (0 OFF, 1 ON), +0x25 CAMERA
+  (0 OFF, 1 ON), +0x27 SPEEDOMETER. Valores de fábrica en la función 0x80079048; pantalla en 0x800782xx (tabla de
+  textos en 0x80369ED8, entradas de 12 bytes {columna, fila, texto}).
+- **Volante con motor:** objeto con el código de error en +0x58 ("E20" por defecto, 0x8003AE50); comprobaciones en
+  0x8003AE14 y 0x8003AE48; el bucle principal las mira en 0x800302A0-0x800302F4.
+- **IP:** `acModifyMyIPaddr` en 0x80255CD4, llamada en 0x80078EAC y 0x8007ACE0; tabla de IP por PCB ID en 0x8036B790.
+- **LINK PCB ID:** contador en -0x54C8(r13), puesto en 0x801B0E28; se descuenta en 0x801B0BD4 (también se salta con
+  ITEM + CANCEL); pantalla en 0x801B0A6C.
+- **Monedas y free play:** la biblioteca de Sega copia la configuración de monedas del sistema a 0x80577740 (0x20
+  bytes; valores por defecto en 0x803636D8). El **byte +7 es free play** (1 = sí). Lo leen 0x8024C9E0 (texto
+  "CREDIT(S) %d/%d", formato en r2+0x458), 0x8024CD38 (descontar créditos), 0x8024CE10 (¿hay créditos?), 0x8024CEC8 y
+  0x8024D0D8. Créditos por jugador en 0x80577760 + 16 * jugador.
+- **Botones:** 0x8003C580 arma cada cuadro la palabra de botones del juego con la palabra JVS del jugador
+  (0x804B3668 + 8 * jugador, **byte0 | byte1 << 8**) y la tabla de 0x80366758, 5 parejas {máscara JVS, bits del
+  juego}:
+
+  | Máscara JVS | Botón JVS | Bits del juego |
+  |---|---|---|
+  | 0x0200 (→ 0x0210) | botón 1 (+ abajo) | 0x0400 CANCEL |
+  | 0x8000 | botón 3 | 0x0040 |
+  | 0x4000 | botón 4 | 0x0080 |
+  | 0x2000 (→ 0x20A0) | botón 5 (+ arriba, START) | 0x2001 ITEM |
+  | 0x1000 | botón 6 | 0x2002 ITEM |
+
+  Fuera de la tabla: SERVICE (byte0 0x40) → 0x800, TEST (sistema 0x80) → 0x1000. En el byte 0 de JVS: START 0x80,
+  SERVICE 0x40, arriba 0x20, abajo 0x10, izquierda 0x08, derecha 0x04, botón 1 0x02, botón 2 0x01. La palanca del
+  mueble de Crazy Taxi es arriba (adelante) / abajo (atrás). Se empieza a jugar pisando el acelerador.
+- **Test de botones y luces:** SWITCH TEST en 0x80076A4C (pregunta ITEM con 0x2000 y CANCEL con 0x400 por el método
+  +0x24 del objeto de mandos); LAMP TEST en 0x80076780; textos en 0x802F4294-0x802F45B4.
+- **Luces:** byte en +0x24 del objeto del volante (puntero en -0x59F0(r13)); 0x8003B30C enciende y 0x8003B2FC apaga
+  por máscara. Se manda como salida JVS de 1 byte en 0x8003A238. Bits: 0x04 ITEM, 0x08 CANCEL; el 0x80 el juego solo
+  lo deja con el volante con motor, y en el mueble de Crazy Taxi es la luz de START (probado).
+
+## Si la imagen es otra (otra versión, Mario Kart GP 2)
+Las direcciones no valdrán, pero el método sí. Lo que se usó:
+1. Sacar el DOL: puntero en 0x420 de la imagen; cabecera DOL de 18 secciones (posiciones, direcciones, tamaños).
+2. Desensamblar con [capstone](https://www.capstone-engine.org/) (PowerPC 32 big endian). Las cadenas se cargan con
+   `lis`/`addi` o con `addi rX,r2,...` / `r13`; buscar quién las usa lleva al código.
+3. Pistas por cadena: "E20" (error del volante), `acModifyMyIPaddr` (nombre en la biblioteca), "LINK PCB ID",
+   `%s%d/%d` (créditos), "ITEM BUTTON"/"CANCEL BUTTON"/"LAMP TEST" (tablas del test de E/S). Para los botones, buscar
+   `ori` con 0x1000/0x800 cerca del código que lee el JVS: al lado está la tabla de botones.
+4. Probar en Dolphin (tiene Mario Kart GP en su lista de Triforce) con una carpeta de usuario propia (`-u`) para no
+   mezclar la memoria de ajustes; borrar `Triforce/tribackup_*.bin` simula la memoria borrada por otro juego. Dolphin
+   no tiene la palanca ni las luces del mueble: eso solo se ve en la placa.
+5. Añadir las parejas {dirección: (palabra original, nueva, qué hace)} a `PATCHES` en el script; con `--comprobar`
+   se ve enseguida si alguna palabra original está mal.
 
 ## Carga
-- WiPi: la DIMM tiene que estar como tipo "Sega Triforce" y la imagen en `/boot/roms` en `.bin.gz` (lo pide
-  `netdimm_send`). En `romsinfo.csv`, sistema "Sega Triforce".
-- Sin el parche, tras cargar Mario Kart la NetDIMM cambia de IP (192.168.29.150): hasta apagar y encender, la Pi
-  necesita una IP de esa red para hablar con ella. En WiPi lo resuelve el servicio `dimm-alias` de
-  [wipi-extras](https://github.com/0skarzer0/wipi-extras) (`install.sh dimm-alias`).
+- WiPi: la DIMM como tipo "Sega Triforce" y la imagen en `/boot/roms` en `.bin.gz` (lo pide `netdimm_send`).
+- El menú de juegos de la Triforce ([wipi-extras/osm-triforce](https://github.com/0skarzer0/wipi-extras)) la lanza y
+  vuelve al menú desde la web con el juego en marcha.
