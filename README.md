@@ -1,11 +1,15 @@
-# Mario Kart Arcade GP en Sega Triforce (mueble de Crazy Taxi)
+# Mario Kart Arcade GP 1 y 2 en Sega Triforce (mueble de Crazy Taxi)
 
-Cómo jugar a Mario Kart Arcade GP en una **Triforce Type 1** montada en un mueble que no es el de Namco (aquí, un
+Cómo jugar a Mario Kart Arcade GP y Mario Kart Arcade GP 2 en una **Triforce Type 1** montada en un mueble que no es el de Namco (aquí, un
 Crazy Taxi: volante de potenciómetro sin motor, acelerador, freno, palanca de dos posiciones y START con luz).
 Forma parte de [triforce-crazytaxi](https://github.com/0skarzer0/triforce-crazytaxi). **No incluye ninguna imagen del
-juego**: el script se aplica a la tuya.
+juego**: los scripts se aplican a la tuya.
 
-## Estado (todo probado en la placa real, 2026-12-20)
+- GP 1: `parchear_mkgp1.py` (todo lo de abajo hasta "Si la imagen es otra").
+- GP 2: `parchear_mkgp2.py` (sección [Mario Kart Arcade GP 2](#mario-kart-arcade-gp-2-parchear_mkgp2py)).
+- Para otra versión: `buscar_direcciones.py` (sección [Si la imagen es otra](#si-la-imagen-es-otra-otra-versión)).
+
+## Estado de GP 1 (todo probado en la placa real, 2026-12-20)
 | Qué | Resultado |
 |---|---|
 | Carga por red (imagen pasada a Type 1, `tf-mariokartarcadegp_SBKP`) | Funciona |
@@ -17,7 +21,7 @@ juego**: el script se aplica a la tuya.
 | Luz de START encendida cuando el juego enciende la de ITEM | Funciona |
 | Volante "LEFT OK" en el test | Con *I/F INITIALIZE* funciona (probado). El centro medido va también de fábrica en el parche: tras cargar F-Zero AX y volver, salen los dos OK sin calibrar (probado en placa, 2026-12-20) |
 
-## Receta: parchear una imagen desde cero
+## Receta: parchear una imagen desde cero (GP 1; la de GP 2 es igual)
 1. **Imagen de partida:** `tf-mariokartarcadegp_SBKP.bin`, la de Mario Kart Arcade GP 1 pasada a Type 1 (la que trae
    WiPi), de **402.653.184 bytes**, empieza por `RELSAB`. Vale también comprimida (`.bin.gz`). Si es otra versión, el
    script no toca nada (ver "Si la imagen es otra").
@@ -135,8 +139,9 @@ Bases de datos pequeños: r2 = 0x805C14E0, r13 = 0x805BDE20.
   por máscara. Se manda como salida JVS de 1 byte en 0x8003A238. Bits: 0x04 ITEM, 0x08 CANCEL; el 0x80 el juego solo
   lo deja con el volante con motor, y en el mueble de Crazy Taxi es la luz de START (probado).
 
-## Si la imagen es otra (otra versión, Mario Kart GP 2)
-Las direcciones no valdrán, pero el método sí. Lo que se usó:
+## Si la imagen es otra (otra versión)
+Las direcciones no valdrán, pero el método sí. Primero `buscar_direcciones.py` (busca el código de alrededor de cada
+cambio de un parche ya hecho; ver cómo se hizo GP 2). Para lo que no encuentre:
 1. Sacar el DOL: puntero en 0x420 de la imagen; cabecera DOL de 18 secciones (posiciones, direcciones, tamaños).
 2. Desensamblar con [capstone](https://www.capstone-engine.org/) (PowerPC 32 big endian). Las cadenas se cargan con
    `lis`/`addi` o con `addi rX,r2,...` / `r13`; buscar quién las usa lleva al código.
@@ -149,26 +154,73 @@ Las direcciones no valdrán, pero el método sí. Lo que se usó:
 5. Añadir las parejas {dirección: (palabra original, nueva, qué hace)} a `PATCHES` en el script; con `--comprobar`
    se ve enseguida si alguna palabra original está mal.
 
-## Mario Kart Arcade GP 2 (`parchear_mkgp2.py`) — subido a la placa, sin probar aún
-Imagen de partida: `tf-mariokartarcadegp2_SBNL.bin` (GP2 pasado a Type 1, **503.316.480 bytes**, empieza por
-`RELSAB`). El código es casi el de GP1, desplazado: el script hace lo mismo con las direcciones de GP2 (24 palabras).
-Uso igual que el de GP1 (`--comprobar` primero). Ojo: la Raspberry se queda sin memoria con una imagen de 500 MB;
-parchear en el PC y subir el `.bin.gz`.
-
-| Dirección | Qué hace (equivalente en GP1) |
+## Mario Kart Arcade GP 2 (`parchear_mkgp2.py`)
+### Estado (todo probado en la placa real, 2026-12-21)
+| Qué | Resultado |
 |---|---|
-| 0x8002C9DC | E20: `bne` → `b` en el bucle principal (0x800302B8). Sin esto sale E20 aunque STEERING POWER esté en OFF |
-| 0x80073BD4, 0x80073BD8, 0x80073C08, 0x80073C0C | Fábrica: STEERING POWER, CAMERA, CARD R/W OFF y NON CARD GAME (estructura de GAME OPTIONS en 0x805986C0, mismos bytes +0x22..+0x25) |
-| 0x80073C58 | Fábrica: centro del volante 0x83C0 (`ori r7,r5,0x83C0`; r5 vale 0 ahí) |
-| 0x800739DC, 0x80075A98 | Sin `acModifyMyIPaddr` (0x8029194C) |
-| 0x80084850 | LINK PCB ID: 1 cuadro en vez de 3600 |
-| 0x802886E8, 0x802889B0, 0x80288A88, 0x80288B40, 0x80288D50 | Free play (configuración de monedas en 0x80690AA0, byte +7) |
-| 0x803F50D8, 0x803F50F0 | Tabla de botones: CANCEL + palanca abajo; ITEM + palanca arriba + START |
-| 0x80036938-0x80036954 | Luz de START = luz de ITEM |
+| Carga por red (imagen pasada a Type 1, `tf-mariokartarcadegp2_SBNL`) | Funciona |
+| Sin error E20 (sin el parche sale **aunque STEERING POWER esté en OFF**) | Funciona |
+| Sin la espera de "LINK PCB ID: 1 OK" | Funciona |
+| Free play | Funciona |
+| START y palanca arriba = ITEM, palanca abajo = CANCEL | Funciona |
+| Luz de START encendida cuando el juego enciende la de ITEM | Funciona |
+| Volante y pedales (mismo centro de fábrica que GP 1) | Funciona |
+| La NetDIMM no cambia de IP | Funciona |
 
-Bases: r2 = 0x806D9EC0, r13 = 0x806D6980. Objeto del volante con motor: código de error en +0x58 ("E20" en
-0x806D2070), comprobaciones 0x80037550 y 0x8003758C. GP2 añade en GAME OPTIONS "VS BONUS" e "ITEM BUTTON"
-(BLUE&RED).
+### Receta
+1. **Imagen de partida:** `tf-mariokartarcadegp2_SBNL.bin` (GP 2 pasado a Type 1, la que trae WiPi),
+   **503.316.480 bytes**, empieza por `RELSAB`; vale también `.bin.gz`. MD5 de la imagen sin comprimir que se usó:
+   `49f7c315e087d7265aea097592357673`.
+2. **Comprobar:** `python3 parchear_mkgp2.py --comprobar tf-mariokartarcadegp2_SBNL.bin.gz` (todas las líneas
+   `a parchear`, ninguna `DISTINTO`).
+3. **Parchear en el PC**, no en la Raspberry: con 500 MB en memoria la Pi se queda sin RAM y el sistema mata el
+   proceso (`Killed`). Necesita Python 3, nada más:
+   ```
+   python3 parchear_mkgp2.py tf-mariokartarcadegp2_SBNL.bin tf-mariokartarcadegp2_SBNL.bin.gz
+   ```
+   Debe acabar en `24 cambios, 0 ya estaban`.
+4. **Llevarla a WiPi:** guardar la original (p. ej. `/boot/roms/_test/`) y copiar la parcheada a `/boot/roms/` con el
+   mismo nombre (por `scp`/SFTP; ~350 MB). La entrada de `romsinfo.csv` no cambia.
+5. **Ajustes:** no hace falta tocar GAME OPTIONS. Si el volante no da LEFT OK / RIGHT OK en I/O TEST, *GO TO [I/F]
+   INITIALIZE* como en GP 1.
+
+### Qué cambia (24 palabras, las mismas 24 que en GP 1)
+| Dirección GP 2 | Equivalente GP 1 | Qué hace |
+|---|---|---|
+| 0x8002C9DC | 0x800302B8 | E20: `bne` → `b` en el bucle principal, no mira la placa del volante con motor |
+| 0x80073BD4, 0x80073BD8, 0x80073C08, 0x80073C0C | 0x8007909C, 0x800790A0, 0x800790C8, 0x800790CC | Fábrica: STEERING POWER OFF, CAMERA OFF, CARD R/W OFF, NON CARD GAME (`stb r4/r6` → `stb r3`, que vale 0) |
+| 0x80073C58 | 0x800790F8 | Fábrica: centro del volante 0x83C0: `li r7,0x7FFF` → `ori r7,r5,0x83C0` (aquí el registro que vale 0 es r5, no r0) |
+| 0x800739DC, 0x80075A98 | 0x80078EAC, 0x8007ACE0 | `bl acModifyMyIPaddr` (0x8029194C) → `li r3,0` |
+| 0x80084850 | 0x801B0E28 | LINK PCB ID: `li r0,3600` → `li r0,1` |
+| 0x802886E8, 0x802889B0, 0x80288A88, 0x80288B40, 0x80288D50 | 0x8024C9E0, 0x8024CD38, 0x8024CE10, 0x8024CEC8, 0x8024D0D8 | Free play: `lbz r0,7(rX)` → `li r0,1` |
+| 0x803F50D8 | 0x80366758 | Tabla de botones: CANCEL 0x0200 → 0x0210 (+ palanca abajo) |
+| 0x803F50F0 | 0x80366770 | Tabla de botones: ITEM 0x2000 → 0x20A0 (+ palanca arriba + START) |
+| 0x80036938-0x80036954 | 0x8003A1FC-0x8003A218 | Luz de START = luz de ITEM (las mismas 8 instrucciones) |
+
+### Mapa de GP 2 (para quien siga)
+- Bases de datos pequeños: r2 = 0x806D9EC0, r13 = 0x806D6980 (las pone el arranque en 0x8000332C).
+- **Volante con motor:** "E20" en 0x806D2070 (`addi r3,r2,-0x7E50` en 0x800375B0); objeto con el código en +0x58;
+  comprobaciones 0x80037550 y 0x8003758C; bucle principal 0x8002C9C4-0x8002CA18 (idéntico al de GP 1).
+- **GAME OPTIONS:** estructura en 0x805986C0, función de valores de fábrica 0x80073B78. Bytes: +0x21 PCB ID, +0x22
+  STEERING POWER, +0x23 GAME MODE, +0x24 CARD R/W, +0x25 CAMERA (igual que GP 1); +0x34 centro del volante. GP 2 añade
+  en pantalla VS BONUS e ITEM BUTTON (BLUE&RED).
+- **Monedas:** configuración del sistema copiada a 0x80690AA0 (byte +7 = free play).
+- **Botones:** tabla de parejas {máscara JVS, bit del juego} en 0x803F50D8. Respecto a GP 1 cambian algunos bits del
+  juego (0x8400 en vez de 0x0400, 0x6001/0x6002 en vez de 0x2001/0x2002: el segundo botón de ITEM), pero las máscaras
+  JVS que se tocan son las mismas.
+
+### Cómo se sacó (para repetirlo con otra versión)
+1. `buscar_direcciones.py parchear_mkgp1.py IMAGEN_GP1 IMAGEN_GP2` encontró solo 17 de las 24 (las que tienen el mismo
+   código alrededor). Las palabras `bl` salen "DISTINTA" porque cambia el destino: es normal.
+2. Las que faltaban, a mano con capstone:
+   - **Fábrica (CARD R/W, GAME MODE, centro):** buscar el código que escribe 0x20, 0x21 y 0x22 seguidos sobre el
+     mismo registro (`stb ...,0x2N(r5)`); en GP 2 hay un byte más (+0x29) y cambia el orden, pero la lógica es la
+     misma. Para saber qué byte es cada opción, ver quién lee cada byte (+0x25 lo lee solo el arranque de la cámara).
+   - **Free play (1), (4), (5):** buscar `lbz rX,7(rY)` seguido de `cmplwi rX,1` cerca de los otros dos: la dirección
+     base (0x80690AA0) se carga con `lis`/`addi` justo antes.
+   - **Tabla de botones (CANCEL):** buscar la secuencia de parejas de GP 1 (`8000 0040 4000 0080 ...`) en los datos.
+3. Antes de escribir nada, desensamblar cada dirección y comparar con la de GP 1; después `--comprobar`.
+4. Probado directamente en la placa (sin Dolphin).
 
 ## Carga
 - WiPi: la DIMM como tipo "Sega Triforce" y la imagen en `/boot/roms` en `.bin.gz` (lo pide `netdimm_send`).
