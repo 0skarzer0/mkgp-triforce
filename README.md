@@ -149,6 +149,27 @@ Las direcciones no valdrán, pero el método sí. Lo que se usó:
 5. Añadir las parejas {dirección: (palabra original, nueva, qué hace)} a `PATCHES` en el script; con `--comprobar`
    se ve enseguida si alguna palabra original está mal.
 
+## Mario Kart Arcade GP 2 (`parchear_mkgp2.py`) — subido a la placa, sin probar aún
+Imagen de partida: `tf-mariokartarcadegp2_SBNL.bin` (GP2 pasado a Type 1, **503.316.480 bytes**, empieza por
+`RELSAB`). El código es casi el de GP1, desplazado: el script hace lo mismo con las direcciones de GP2 (24 palabras).
+Uso igual que el de GP1 (`--comprobar` primero). Ojo: la Raspberry se queda sin memoria con una imagen de 500 MB;
+parchear en el PC y subir el `.bin.gz`.
+
+| Dirección | Qué hace (equivalente en GP1) |
+|---|---|
+| 0x8002C9DC | E20: `bne` → `b` en el bucle principal (0x800302B8). Sin esto sale E20 aunque STEERING POWER esté en OFF |
+| 0x80073BD4, 0x80073BD8, 0x80073C08, 0x80073C0C | Fábrica: STEERING POWER, CAMERA, CARD R/W OFF y NON CARD GAME (estructura de GAME OPTIONS en 0x805986C0, mismos bytes +0x22..+0x25) |
+| 0x80073C58 | Fábrica: centro del volante 0x83C0 (`ori r7,r5,0x83C0`; r5 vale 0 ahí) |
+| 0x800739DC, 0x80075A98 | Sin `acModifyMyIPaddr` (0x8029194C) |
+| 0x80084850 | LINK PCB ID: 1 cuadro en vez de 3600 |
+| 0x802886E8, 0x802889B0, 0x80288A88, 0x80288B40, 0x80288D50 | Free play (configuración de monedas en 0x80690AA0, byte +7) |
+| 0x803F50D8, 0x803F50F0 | Tabla de botones: CANCEL + palanca abajo; ITEM + palanca arriba + START |
+| 0x80036938-0x80036954 | Luz de START = luz de ITEM |
+
+Bases: r2 = 0x806D9EC0, r13 = 0x806D6980. Objeto del volante con motor: código de error en +0x58 ("E20" en
+0x806D2070), comprobaciones 0x80037550 y 0x8003758C. GP2 añade en GAME OPTIONS "VS BONUS" e "ITEM BUTTON"
+(BLUE&RED).
+
 ## Carga
 - WiPi: la DIMM como tipo "Sega Triforce" y la imagen en `/boot/roms` en `.bin.gz` (lo pide `netdimm_send`).
 - El menú de juegos de la Triforce ([wipi-extras/osm-triforce](https://github.com/0skarzer0/wipi-extras)) la lanza y
